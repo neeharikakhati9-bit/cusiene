@@ -1,0 +1,240 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          String    @default("customer")
+  phone         String?
+  address       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  favoriteOrders FavoriteOrder[]
+  loyaltyPoints  LoyaltyPoints?
+  productReviews ProductReview[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("verification")
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  image     String?
+  active    Boolean   @default(true)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+
+  @@map("category")
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  image       String?
+  price       Float
+  available   Boolean     @default(true)
+  stock       Int         @default(0)
+  rating      Float       @default(0)
+  reviewCount Int         @default(0)
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+  reviews     ProductReview[]
+
+  @@map("product")
+}
+
+model ProductReview {
+  id        String   @id @default(cuid())
+  rating    Int
+  comment   String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, productId])
+  @@map("product_review")
+}
+
+model RestaurantTable {
+  id        String   @id @default(cuid())
+  name      String
+  capacity  Int      @default(4)
+  status    String   @default("Available")
+  qrCode    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+
+  @@map("restaurant_table")
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  orderNumber   Int         @unique
+  status        String      @default("Pending")
+  tableId       String?
+  table         RestaurantTable? @relation(fields: [tableId], references: [id])
+  customerName  String?
+  notes         String?
+  subtotal      Float
+  tax           Float       @default(0)
+  discount      Float       @default(0)
+  discountType  String?
+  discountLabel String?
+  total         Float
+  paymentMethod String?
+  paidAt        DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  items         OrderItem[]
+  favoritedBy   FavoriteOrder[]
+
+  @@map("order")
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  name      String
+  price     Float
+  quantity  Int
+  subtotal  Float
+
+  @@map("order_item")
+}
+
+model FavoriteOrder {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, orderId])
+  @@map("favorite_order")
+}
+
+model LoyaltyPoints {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance      Int      @default(0)
+  totalEarned  Int      @default(0)
+  totalRedeemed Int     @default(0)
+  updatedAt    DateTime @updatedAt
+  transactions LoyaltyTransaction[]
+
+  @@map("loyalty_points")
+}
+
+model LoyaltyTransaction {
+  id        String   @id @default(cuid())
+  pointsId  String
+  points    LoyaltyPoints @relation(fields: [pointsId], references: [id], onDelete: Cascade)
+  type      String   // "earn" | "redeem" | "expire" | "bonus"
+  amount    Int      // positive for earn/bonus, negative for redeem/expire
+  balance   Int      // resulting balance after transaction
+  orderId   String?  // related order if applicable
+  reference String?  // description/reason
+  createdAt DateTime @default(now())
+
+  @@map("loyalty_transaction")
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  category    String   // e.g. "Ingredients", "Utilities", "Staff", "Equipment", "Other"
+  description String
+  amount      Float
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("expense")
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   // JSON-serialized value
+  group     String   // "restaurant", "tax", "currency", "theme"
+  label     String
+  updatedAt DateTime @updatedAt
+
+  @@map("setting")
+}
+
+enum TableStatus {
+  Available
+  Occupied
+  Reserved
+  Cleaning
+}

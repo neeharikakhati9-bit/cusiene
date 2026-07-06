@@ -787,7 +787,7 @@ export function MenuPage() {
     try {
       const [catRes, prodRes] = await Promise.all([
         fetch("/api/categories?pageSize=100&sortBy=sortOrder&sortOrder=asc"),
-        fetch("/api/products?pageSize=200"),
+        fetch("/api/products/all"),
       ]);
       const catData = await catRes.json();
       const prodData = await prodRes.json();
